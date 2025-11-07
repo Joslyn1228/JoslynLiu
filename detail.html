@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>读书心得详情</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .detail-category {
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+
+        .detail-category .category-text {
+            display: inline-block;
+            padding: 4px 10px;
+            background-color: #3498db;
+            color: white;
+            border-radius: 12px;
+            font-size: 14px;
+            margin-left: 5px;
+        }
+    </style>
+    <!-- 引入Supabase JS库 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- 初始化Supabase客户端 -->
+    <script>
+      const SUPABASE_URL = 'https://zvajxjsepmyqymftapsm.supabase.co';
+      const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2YWp4anNlcG15cXltZnRhcHNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI0NDAzMTQsImV4cCI6MjA3ODAxNjMxNH0.Y7rkDVVnXmKZxG8fIF_f7DYAyVxuXvBWsMxxZVyf3Lk';
+      // 使用不同的变量名以避免与supabase库函数名冲突
+      const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      // 将客户端赋值给window.supabase，以便app.js使用
+      window.supabase = supabaseClient;
+    </script>
+    <!-- 第三步：加载app.js -->
+    <script src="app.js"></script>
+    </head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>读书心得详情</h1>
+            <a href="index.html" class="btn btn-secondary">返回首页</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="review-detail" class="detail-container">
+            <!-- 详情内容会通过JavaScript动态生成 -->
+        </div>
+    </div>
+
+    <script>
+        // 获取URL参数
+        function getUrlParams() {
+            const params = {};
+            const queryString = window.location.search.substring(1);
+            const pairs = queryString.split('&');
+            for (let i = 0; i < pairs.length; i++) {
+                const pair = pairs[i].split('=');
+                params[decodeURIComponent(pair[0])] = decodeURIComponent(pair[1] || '');
+            }
+            return params;
+        }
+        
+        // 确保DOM加载完成后执行所有代码
+        document.addEventListener('DOMContentLoaded', function() {
+            // 页面加载时获取详情
+            async function loadReviewDetail() {
+                // 显示加载状态
+                const contentArea = document.getElementById('review-detail');
+                contentArea.innerHTML = '<div class="loading">加载中...</div>';
+                
+                const params = getUrlParams();
+                const id = params.id;
+                
+                if (!id) {
+                    alert('无效的详情请求');
+                    window.location.href = 'index.html';
+                    return;
+                }
+                
+                try {
+                    // 检查app.js是否已加载
+                    if (typeof getReviewById === 'undefined') {
+                        console.error('app.js未正确加载');
+                        alert('系统错误，请刷新页面重试');
+                        return;
+                    }
+                    
+                    // 从Supabase获取书评详情
+                    const review = await getReviewById(id);
+                    
+                    if (!review) {
+                        alert('未找到对应的读书心得');
+                        window.location.href = 'index.html';
+                        return;
+                    }
+                    
+                    // 显示详情
+                    contentArea.innerHTML = `
+                        <div class="detail-category">分类：<span class="category-text">${review.category || '其他'}</span></div>
+                        <h2>${review.book_name || review.title}</h2>
+                        <div class="author">作者：${review.author}</div>
+                        <div style="color: #999; font-size: 14px; margin-bottom: 30px;">发布时间：${new Date(review.created_at || review.date).toLocaleString('zh-CN')}</div>
+                        <div class="content">${review.content}</div>
+                        <div class="actions">
+                            <button id="delete-btn" class="btn btn-secondary">删除心得</button>
+                        </div>
+                    `;
+                    
+                    // 添加删除事件监听
+                    document.getElementById('delete-btn').addEventListener('click', handleDelete);
+                    
+                } catch (error) {
+                    console.error('加载书评详情时出错:', error);
+                    contentArea.innerHTML = '<div class="error">加载失败，请刷新页面重试</div>';
+                }
+            }
+            
+            // 删除按钮点击事件处理函数
+            async function handleDelete() {
+                if (confirm('确定要删除这篇读书心得吗？')) {
+                    const params = getUrlParams();
+                    const id = params.id;
+                    
+                    try {
+                        // 检查app.js是否已加载
+                        if (typeof deleteReview === 'undefined') {
+                            console.error('app.js未正确加载');
+                            alert('系统错误，请刷新页面重试');
+                            return;
+                        }
+                        
+                        // 显示加载状态
+                        const deleteBtn = this;
+                        const originalText = deleteBtn.textContent;
+                        deleteBtn.disabled = true;
+                        deleteBtn.textContent = '删除中...';
+                        
+                        // 调用Supabase API删除书评
+                        const success = await deleteReview(id);
+                        
+                        if (success) {
+                            alert('删除成功！');
+                            window.location.href = 'index.html';
+                        } else {
+                            alert('删除失败，请重试');
+                            
+                            // 恢复按钮状态
+                            deleteBtn.disabled = false;
+                            deleteBtn.textContent = originalText;
+                        }
+                    } catch (error) {
+                        console.error('删除书评时出错:', error);
+                        alert('系统错误，请稍后重试');
+                        
+                        // 恢复按钮状态
+                        const deleteBtn = this;
+                        deleteBtn.disabled = false;
+                        deleteBtn.textContent = '删除';
+                    }
+                }
+            }
+            
+            // 调用加载详情函数
+            loadReviewDetail();
+        });
+    </script>
+</body>
+</html>

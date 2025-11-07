@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>添加读书心得</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      const SUPABASE_URL = "https://zvajxjsepmyqymftapsm.supabase.co";
+      const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp2YWp4anNlcG15cXltZnRhcHNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI0NDAzMTQsImV4cCI6MjA3ODAxNjMxNH0.Y7rkDVVnXmKZxG8fIF_f7DYAyVxuXvBWsMxxZVyf3Lk";
+      // 使用不同的变量名以避免与supabase库函数名冲突
+      const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      // 将客户端赋值给window.supabase，以便app.js使用
+      window.supabase = supabaseClient;
+    </script>
+    <script src="app.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>发表读书心得</h1>
+            <a href="index.html" class="btn btn-secondary">返回首页</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <form id="review-form" style="max-width: 800px; margin: 0 auto;">
+            <div class="form-group">
+                <label for="title">书名 *</label>
+                <input type="text" id="title" name="title" required placeholder="请输入书名">
+            </div>
+            
+            <div class="form-group">
+                <label for="author">作者 *</label>
+                <input type="text" id="author" name="author" required placeholder="请输入作者">
+            </div>
+            
+            <div class="form-group">
+                <label for="category">分类 *</label>
+                <select id="category" name="category" required>
+                    <option value="" disabled selected>请选择分类</option>
+                    <option value="文学">文学</option>
+                    <option value="历史">历史</option>
+                    <option value="科技">科技</option>
+                    <option value="哲学">哲学</option>
+                    <option value="艺术">艺术</option>
+                    <option value="心理">心理</option>
+                    <option value="经济">经济</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="content">心得内容 *</label>
+                <textarea id="content" name="content" required placeholder="请分享您的读书心得..."></textarea>
+            </div>
+            
+            <button type="submit" class="btn">提交心得</button>
+        </form>
+    </div>
+
+    <script>
+        // 确保所有代码在DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 检查app.js是否已加载
+            if (typeof addReview === 'undefined') {
+                console.error('app.js未正确加载');
+                alert('系统错误，请刷新页面重试');
+                return;
+            }
+            
+            // 绑定表单提交事件
+            const reviewForm = document.getElementById('review-form');
+            if (reviewForm) {
+                reviewForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    
+                    // 获取表单数据
+                    const title = document.getElementById('title').value;
+                    const author = document.getElementById('author').value;
+                    const category = document.getElementById('category').value;
+                    const content = document.getElementById('content').value;
+                    
+                    // 表单验证
+                    if (!title.trim() || !author.trim() || !content.trim()) {
+                        alert('请填写所有必填字段！');
+                        return;
+                    }
+                    
+                    try {
+                        // 显示加载状态
+                        const submitBtn = this.querySelector('button[type="submit"]');
+                        const originalText = submitBtn.textContent;
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = '提交中...';
+                        
+                        // 调用Supabase API添加书评
+                        const result = await addReview(title, author, content, category || '其他');
+                        
+                        if (result) {
+                            // 显示成功提示
+                            alert('发表成功！');
+                            
+                            // 跳转到首页
+                            window.location.href = 'index.html';
+                        } else {
+                            alert('发表失败，请重试');
+                            
+                            // 恢复按钮状态
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = originalText;
+                        }
+                    } catch (error) {
+                        console.error('发表书评时出错:', error);
+                        alert('系统错误，请稍后重试');
+                        
+                        // 恢复按钮状态
+                        const submitBtn = this.querySelector('button[type="submit"]');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = '提交心得';
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
